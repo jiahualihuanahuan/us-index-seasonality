@@ -3,6 +3,7 @@ import { BarChart3, CalendarDays, ChartColumn, Clock, Layers } from "lucide-reac
 import { DipCard } from "@/components/dip-card";
 import { DistChart, distPeak } from "@/components/dist-chart";
 import { MonthHeatmap } from "@/components/month-heatmap";
+import { PathChart } from "@/components/path-chart";
 import { ReturnChart } from "@/components/return-chart";
 import { loadSeasonality } from "@/lib/market.functions";
 import {
@@ -436,6 +437,8 @@ export function SeasonDesk({
             {pending ? " · 更新中" : ""}
           </p>
 
+          {data.path ? <PathChart path={data.path} /> : null}
+
           {data.norms?.length ? (
             <section className="mb-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
               <p className="font-serif text-xs tracking-widest text-brass uppercase">Now</p>
@@ -534,6 +537,7 @@ export function SeasonDesk({
 
           <nav className="mb-4 flex gap-2 overflow-x-auto text-sm">
             {[
+              ["#path", "路径"],
               ["#dip", "−3σ"],
               ["#dist", "分布"],
               ["#months", "月份"],

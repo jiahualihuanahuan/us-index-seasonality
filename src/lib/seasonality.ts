@@ -1,4 +1,5 @@
 import type { DipReport } from "./dip-signal.ts";
+import { buildPathForecast, type PathForecast, type PathSession } from "./path-forecast.ts";
 
 export const INDICES = [
   { symbol: "^GSPC", name: "标普 500", short: "SPX", note: "大盘" },
@@ -158,6 +159,8 @@ export type SeasonalityData = {
     month: number;
     ret: number;
   };
+  /** Seasonal path: history rebased to 100 today, forward mean and ±1/2/3σ. */
+  path: PathForecast | null;
   /** -3σ seasonal dip signal and its backtest over the full daily history. */
   dip?: DipReport | null;
 };
@@ -785,6 +788,19 @@ export function buildSeasonality(args: {
   const now = etParts(args.nowSec ?? Math.floor(Date.now() / 1000));
   const prevClose = daily[daily.length - 2]?.c ?? daily[daily.length - 1].c;
   const last = daily[daily.length - 1].c;
+  const pathSessions: PathSession[] = [];
+  for (const bar of daily) {
+    const parts = etParts(bar.t);
+    if (parts.weekday === "Sat" || parts.weekday === "Sun") continue;
+    pathSessions.push({
+      iso: parts.iso,
+      year: parts.year,
+      month: parts.month,
+      day: parts.day,
+      close: bar.c,
+    });
+  }
+  const path = buildPathForecast(pathSessions, fromYear);
 
   return {
     ok: true,
@@ -824,6 +840,7 @@ export function buildSeasonality(args: {
       month: lastParts.month,
       ret: lastRet,
     },
+    path,
   };
 }
 

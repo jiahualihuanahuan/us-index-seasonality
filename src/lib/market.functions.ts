@@ -26,17 +26,30 @@ type YahooChart = {
 };
 
 async function yahooChart(symbol: string, interval: "1d" | "1h", period1: number, period2: number) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${period1}&period2=${period2}&interval=${interval}&events=history`;
-  const response = await fetch(url, {
-    headers: { "User-Agent": UA, Accept: "application/json" },
-    signal: AbortSignal.timeout(25000),
-  });
-  if (!response.ok) throw new Error(`行情源返回 ${response.status}`);
-  const body = (await response.json()) as YahooChart;
-  if (body.chart?.error) throw new Error(body.chart.error.description || "行情源拒绝了这次请求");
-  const result = body.chart?.result?.[0];
-  if (!result?.timestamp) throw new Error("行情源没有返回价格");
-  return result;
+  const hosts = ["query2.finance.yahoo.com", "query1.finance.yahoo.com"];
+  let lastError: Error | null = null;
+  for (const host of hosts) {
+    const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${period1}&period2=${period2}&interval=${interval}&events=history`;
+    try {
+      const response = await fetch(url, {
+        headers: { "User-Agent": UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(25000),
+      });
+      if (response.status === 429) {
+        lastError = new Error("行情源返回 429");
+        continue;
+      }
+      if (!response.ok) throw new Error(`行情源返回 ${response.status}`);
+      const body = (await response.json()) as YahooChart;
+      if (body.chart?.error) throw new Error(body.chart.error.description || "行情源拒绝了这次请求");
+      const result = body.chart?.result?.[0];
+      if (!result?.timestamp) throw new Error("行情源没有返回价格");
+      return result;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("行情暂时取不到");
+    }
+  }
+  throw lastError ?? new Error("行情暂时取不到");
 }
 
 async function loadBars(symbol: string): Promise<CacheEntry> {
